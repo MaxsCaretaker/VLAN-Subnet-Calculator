@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VLAN / Subnet Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --surface2: #1c2330;
+      --border:   #30363d;
+      --accent:   #58a6ff;
+      --accent2:  #3fb950;
+      --accent3:  #f0883e;
+      --accent4:  #bc8cff;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --danger:   #f85149;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    body {
+      font-family: var(--mono);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    .app {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ── */
+    .header {
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header h1 {
+      font-family: var(--sans);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header h1 svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; }
+    .header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* ── Input row ── */
+    .prompt-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .prompt-sym { color: var(--accent2); font-size: 14px; flex-shrink: 0; }
+
+    .ip-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .ip-input:focus { border-color: var(--accent); }
+    .ip-input::placeholder { color: var(--muted); }
+
+    .cidr-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      margin-left: 24px;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .ctrl-group label {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 7px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .ctrl-group select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+    }
+
+    .ctrl-group select:focus { border-color: var(--accent); }
+
+    /* ── Buttons ── */
+    .btn-row { display: flex; gap: 10px; margin-bottom: 24px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 20px;
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: #0d1117;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-secondary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover { border-color: var(--accent); opacity: 1; }
+
+    .btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; flex-shrink: 0; }
+
+    /* ── Error ── */
+    .error-msg {
+      background: #2a0d0d;
+      border: 1px solid #5a1a1a;
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--danger);
+      margin-bottom: 18px;
+      display: none;
+    }
+
+    /* ── Output ── */
+    .output-section { display: none; }
+
+    .section-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 5px; }
+    .stat-value { font-size: 14px; font-weight: 500; color: var(--accent); word-break: break-all; }
+    .stat-value.green  { color: var(--accent2); }
+    .stat-value.orange { color: var(--accent3); }
+    .stat-value.purple { color: var(--accent4); }
+
+    /* ── Table ── */
+    .table-wrap { overflow-x: auto; margin-bottom: 24px; }
+
+    .subnet-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 560px;
+    }
+
+    .subnet-table th {
+      text-align: left;
+      padding: 8px 12px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      font-weight: 400;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .subnet-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #1e242c;
+      vertical-align: middle;
+    }
+
+    .subnet-table tbody tr:hover td { background: var(--surface2); }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .badge-blue   { background: #1a2a3a; color: var(--accent); }
+    .badge-green  { background: #0d2318; color: var(--accent2); }
+    .badge-orange { background: #2a1a0a; color: var(--accent3); }
+    .badge-purple { background: #1e1030; color: var(--accent4); }
+
+    .ip-cell { display: flex; align-items: center; gap: 8px; }
+
+    .copy-btn {
+      background: none;
+      border: 1px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: color 0.15s, border-color 0.15s;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover { color: var(--accent); border-color: var(--border); }
+
+    /* ── VLAN bars ── */
+    .vlan-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+
+    .vlan-id { font-size: 11px; color: var(--muted); min-width: 72px; }
+
+    .vlan-bar-wrap {
+      flex: 1;
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .vlan-bar {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.4s ease;
+    }
+
+    .vlan-pct { font-size: 11px; color: var(--muted); min-width: 42px; text-align: right; }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+    /* ── More-rows note ── */
+    .more-note {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-top: 1px solid #1e242c;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .controls { grid-template-columns: 1fr; }
+      .header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div>
+      <h1>
+        <svg viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true">
+          <rect x="2" y="3" width="6" height="4" rx="1"/>
+          <rect x="16" y="3" width="6" height="4" rx="1"/>
+          <rect x="9" y="11" width="6" height="4" rx="1"/>
+          <rect x="2" y="18" width="6" height="4" rx="1"/>
+          <rect x="16" y="18" width="6" height="4" rx="1"/>
+          <line x1="5" y1="7" x2="5" y2="9.5"/><line x1="5" y1="9.5" x2="12" y2="9.5"/>
+          <line x1="12" y1="9.5" x2="12" y2="11"/>
+          <line x1="19" y1="7" x2="19" y2="9.5"/><line x1="19" y1="9.5" x2="12" y2="9.5"/>
+          <line x1="12" y1="15" x2="12" y2="16.5"/><line x1="12" y1="16.5" x2="5" y2="16.5"/>
+          <line x1="5" y1="16.5" x2="5" y2="18"/>
+          <line x1="12" y1="16.5" x2="19" y2="16.5"/><line x1="19" y1="16.5" x2="19" y2="18"/>
+        </svg>
+        VLAN / Subnet Calculator
+      </h1>
+      <p>Compute subnets, usable hosts, broadcast addresses, and VLAN segmentation</p>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="prompt-row">
+    <span class="prompt-sym">$</span>
+    <input class="ip-input" id="ipInput" type="text"
+           placeholder="192.168.0.0/24" value="10.0.0.0/16"
+           spellcheck="false" autocomplete="off" />
+  </div>
+  <div class="cidr-hint">CIDR notation (10.0.0.0/16) or IP + dotted mask (10.0.0.0 255.255.0.0)</div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="ctrl-group">
+      <label>Subnet into (prefix)</label>
+      <select id="subnetPrefix">
+        <option value="auto">Auto-detect</option>
+        <option value="24">/24 — 254 hosts</option>
+        <option value="25">/25 — 126 hosts</option>
+        <option value="26">/26 — 62 hosts</option>
+        <option value="27">/27 — 30 hosts</option>
+        <option value="28">/28 — 14 hosts</option>
+        <option value="29">/29 — 6 hosts</option>
+        <option value="30">/30 — 2 hosts</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>VLAN start ID</label>
+      <select id="vlanStart">
+        <option value="10">10 (10, 20, 30…)</option>
+        <option value="100">100 (100, 110, 120…)</option>
+        <option value="200">200 (200, 210, 220…)</option>
+        <option value="1">1 (1, 2, 3…)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn" onclick="calculate()">
+      <svg viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+        <rect x="4" y="2" width="16" height="20" rx="2"/>
+        <line x1="8" y1="6" x2="16" y2="6"/>
+        <line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/>
+        <line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/>
+        <line x1="8" y1="18" x2="10" y2="18"/><line x1="14" y1="18" x2="16" y2="18"/>
+      </svg>
+      Calculate
+    </button>
+    <button class="btn btn-secondary" onclick="resetAll()">
+      <svg viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+        <polyline points="1 4 1 10 7 10"/>
+        <path d="M3.51 15a9 9 0 1 0 .49-4.5"/>
+      </svg>
+      Reset
+    </button>
+    <button class="btn btn-secondary" onclick="exportCSV()" id="exportBtn" style="display:none">
+      <svg viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Export CSV
+    </button>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <!-- Output -->
+  <div class="output-section" id="outputSection">
+    <div class="section-label">Network summary</div>
+    <div class="summary-grid" id="summaryGrid"></div>
+
+    <hr class="divider" />
+
+    <div class="section-label">Subnet table</div>
+    <div class="table-wrap">
+      <table class="subnet-table" id="subnetTable">
+        <thead>
+          <tr>
+            <th>VLAN</th>
+            <th>Network</th>
+            <th>Usable range</th>
+            <th>Broadcast</th>
+            <th>Hosts</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="subnetBody"></tbody>
+      </table>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="section-label">Address space utilization per VLAN</div>
+    <div id="vlanBars"></div>
+  </div>
+
+</div>
+
+<script>
+/* ── IP utilities ── */
+
+function ipToInt(ip) {
+  return ip.split('.').reduce((acc, oct) => ((acc << 8) | parseInt(oct, 10)) >>> 0, 0);
+}
+
+function intToIp(n) {
+  return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+}
+
+function maskFromPrefix(p) {
+  return p === 0 ? 0 : (0xffffffff << (32 - p)) >>> 0;
+}
+
+function networkAddr(ipInt, prefix) {
+  return (ipInt & maskFromPrefix(prefix)) >>> 0;
+}
+
+function parseCIDR(input) {
+  input = input.trim();
+  let ip, prefix;
+
+  if (input.includes('/')) {
+    const parts = input.split('/');
+    ip = parts[0].trim();
+    const p = parts[1].trim();
+    if (p.includes('.')) {
+      const m = ipToInt(p);
+      prefix = 32 - Math.clz32((~m) >>> 0);
+    } else {
+      prefix = parseInt(p, 10);
+    }
+  } else if (input.includes(' ')) {
+    const parts = input.split(/\s+/);
+    ip = parts[0];
+    const m = ipToInt(parts[1]);
+    prefix = 32 - Math.clz32((~m) >>> 0);
+  } else {
+    return null;
+  }
+
+  if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ip)) return null;
+  const octs = ip.split('.').map(Number);
+  if (octs.some(o => o < 0 || o > 255)) return null;
+  if (isNaN(prefix) || prefix < 0 || prefix > 32) return null;
+
+  return { ip, prefix, ipInt: ipToInt(ip) };
+}
+
+/* ── Helpers ── */
+
+function badgeColor(i) {
+  return ['badge-blue', 'badge-green', 'badge-orange', 'badge-purple'][i % 4];
+}
+
+function barColor(i) {
+  return ['#58a6ff', '#3fb950', '#f0883e', '#bc8cff', '#58d1ff', '#f7c948'][i % 6];
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓';
+    setTimeout(() => { btn.textContent = orig; }, 1200);
+  }).catch(() => {});
+}
+
+/* ── State for CSV export ── */
+let lastSubnets = [];
+
+/* ── Main calculation ── */
+
+function calculate() {
+  const input         = document.getElementById('ipInput').value;
+  const subnetSel     = document.getElementById('subnetPrefix').value;
+  const vlanStart     = parseInt(document.getElementById('vlanStart').value, 10);
+  const vlanStep      = vlanStart === 1 ? 1 : 10;
+  const errEl         = document.getElementById('errorMsg');
+  const outEl         = document.getElementById('outputSection');
+  const exportBtn     = document.getElementById('exportBtn');
+
+  errEl.style.display = 'none';
+  outEl.style.display = 'none';
+  exportBtn.style.display = 'none';
+  lastSubnets = [];
+
+  const parsed = parseCIDR(input);
+  if (!parsed) {
+    errEl.textContent = 'Invalid input. Use CIDR (10.0.0.0/16) or dotted mask (10.0.0.0 255.255.0.0).';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const { prefix, ipInt } = parsed;
+  const mask    = maskFromPrefix(prefix);
+  const netInt  = networkAddr(ipInt, prefix);
+  const bcast   = (netInt | (~mask >>> 0)) >>> 0;
+  const totalH  = prefix < 32 ? Math.pow(2, 32 - prefix) : 1;
+  const usableH = prefix <= 30 ? totalH - 2 : (prefix === 31 ? 2 : 1);
+
+  /* Choose sub-prefix */
+  let subPrefix;
+  if (subnetSel === 'auto') {
+    if      (prefix <= 16) subPrefix = 24;
+    else if (prefix <= 22) subPrefix = 26;
+    else                   subPrefix = Math.min(prefix + 2, 30);
+  } else {
+    subPrefix = parseInt(subnetSel, 10);
+  }
+
+  if (subPrefix <= prefix) {
+    errEl.textContent = `Subnet prefix /${subPrefix} must be larger than base prefix /${prefix}.`;
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const numSubnets   = Math.pow(2, subPrefix - prefix);
+  const subnetSize   = Math.pow(2, 32 - subPrefix);
+  const hostsPerSub  = subnetSize >= 4 ? subnetSize - 2 : subnetSize;
+  const displayCount = Math.min(numSubnets, 64);
+
+  /* Summary cards */
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Network address</div><div class="stat-value">${intToIp(netInt)}/${prefix}</div></div>
+    <div class="stat-card"><div class="stat-label">Subnet mask</div><div class="stat-value">${intToIp(mask)}</div></div>
+    <div class="stat-card"><div class="stat-label">Broadcast address</div><div class="stat-value orange">${intToIp(bcast)}</div></div>
+    <div class="stat-card"><div class="stat-label">Usable hosts (base)</div><div class="stat-value green">${usableH.toLocaleString()}</div></div>
+    <div class="stat-card"><div class="stat-label">Total subnets (/${subPrefix})</div><div class="stat-value purple">${numSubnets.toLocaleString()}</div></div>
+    <div class="stat-card"><div class="stat-label">Hosts per subnet</div><div class="stat-value">${hostsPerSub.toLocaleString()}</div></div>
+  `;
+
+  /* Subnet rows */
+  const tbody = document.getElementById('subnetBody');
+  tbody.innerHTML = '';
+
+  for (let i = 0; i < displayCount; i++) {
+    const snNet   = (netInt + i * subnetSize) >>> 0;
+    const snBcast = (snNet + subnetSize - 1) >>> 0;
+    const snFirst = (snNet + 1) >>> 0;
+    const snLast  = (snBcast - 1) >>> 0;
+    const vlanId  = vlanStart + i * vlanStep;
+    const network = `${intToIp(snNet)}/${subPrefix}`;
+
+    lastSubnets.push({
+      vlan:      vlanId,
+      network,
+      first:     intToIp(snFirst),
+      last:      intToIp(snLast),
+      broadcast: intToIp(snBcast),
+      hosts:     hostsPerSub,
+    });
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="badge ${badgeColor(i)}">VLAN ${vlanId}</span></td>
+      <td>
+        <div class="ip-cell">
+          <code>${network}</code>
+          <button class="copy-btn" onclick="copyText('${network}', this)" title="Copy network">⎘</button>
+        </div>
+      </td>
+      <td style="color:var(--accent2)">${intToIp(snFirst)} – ${intToIp(snLast)}</td>
+      <td style="color:var(--accent3)">${intToIp(snBcast)}</td>
+      <td>${hostsPerSub.toLocaleString()}</td>
+      <td>
+        <button class="copy-btn" onclick="copyText('${intToIp(snFirst)} - ${intToIp(snLast)}', this)" title="Copy range">range ⎘</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  if (numSubnets > 64) {
+    const note = document.createElement('tr');
+    note.innerHTML = `<td colspan="6" class="more-note">… and ${(numSubnets - 64).toLocaleString()} more subnets (export CSV for full list)</td>`;
+    tbody.appendChild(note);
+  }
+
+  /* VLAN utilization bars */
+  const barsEl   = document.getElementById('vlanBars');
+  barsEl.innerHTML = '';
+  const barCount = Math.min(displayCount, 12);
+  const pct      = parseFloat(((1 / numSubnets) * 100).toFixed(2));
+
+  for (let i = 0; i < barCount; i++) {
+    const vlanId = vlanStart + i * vlanStep;
+    const row    = document.createElement('div');
+    row.className = 'vlan-row';
+    row.innerHTML = `
+      <span class="vlan-id">VLAN ${vlanId}</span>
+      <div class="vlan-bar-wrap">
+        <div class="vlan-bar" style="width:${pct}%;background:${barColor(i)}"></div>
+      </div>
+      <span class="vlan-pct">${pct.toFixed(1)}%</span>
+    `;
+    barsEl.appendChild(row);
+  }
+
+  if (barCount < displayCount) {
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:11px;color:var(--muted);margin-top:8px';
+    note.textContent   = `Showing 12 of ${displayCount} VLANs — each gets equal space (${pct.toFixed(2)}% of network)`;
+    barsEl.appendChild(note);
+  }
+
+  outEl.style.display    = 'block';
+  exportBtn.style.display = 'inline-flex';
+}
+
+/* ── Reset ── */
+
+function resetAll() {
+  document.getElementById('ipInput').value        = '';
+  document.getElementById('subnetPrefix').value   = 'auto';
+  document.getElementById('vlanStart').value      = '10';
+  document.getElementById('errorMsg').style.display    = 'none';
+  document.getElementById('outputSection').style.display = 'none';
+  document.getElementById('exportBtn').style.display    = 'none';
+  lastSubnets = [];
+}
+
+/* ── CSV Export ── */
+
+function exportCSV() {
+  if (!lastSubnets.length) return;
+  const rows = [
+    ['VLAN ID', 'Network', 'First Usable', 'Last Usable', 'Broadcast', 'Usable Hosts'],
+    ...lastSubnets.map(s => [s.vlan, s.network, s.first, s.last, s.broadcast, s.hosts]),
+  ];
+  const csv  = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'subnets.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ── Keyboard shortcut ── */
+document.getElementById('ipInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') calculate();
+});
+
+/* ── Run on load ── */
+calculate();
+</script>
+</body>
+</html>
